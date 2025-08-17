@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>????? ??? ????? ??????</title>
+    <link href="https://cdn.fontcdn.ir/Vazir/Vazir.css" rel="stylesheet">
+    <style>
+        body { font-family: 'Vazir', Arial, sans-serif; direction: rtl; margin: 0; background: #f0f4f8; }
+        .header { background: #2c3e50; color: white; padding: 20px; text-align: center; }
+        .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+        .report-form, .admin-dashboard { background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .report-form input, .report-form textarea { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
+        .report-form button { background: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+        .admin-dashboard { display: none; }
+        .report-list p { margin: 5px 0; }
+        .error { color: red; text-align: center; margin-top: 50px; }
+        .response { color: #27ae60; font-style: italic; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>????? ??? ????? ??????</h1>
+    </div>
+    <div class="container">
+        <div class="report-form">
+            <h2>??? ????? ??????</h2>
+            <input type="text" id="student-name" placeholder="??? ?????????">
+            <input type="number" id="pages-read" placeholder="????? ????? ??????????">
+            <textarea id="report-details" placeholder="??????? (????? ?? ???? ???????)"></textarea>
+            <button onclick="submitReport()">????? ?????</button>
+        </div>
+        <div class="admin-dashboard" id="admin-dashboard">
+            <h2>????????? ???????????</h2>
+            <div id="report-list"></div>
+            <textarea id="admin-response" placeholder="???? ?? ?????????" style="width: 100%; margin-top: 10px;"></textarea>
+            <button onclick="sendResponse()">????? ????</button>
+        </div>
+    </div>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const token = urlParams.get('token');
+        if (token !== 'xyz123' && token !== 'xyz123-admin') {
+            document.body.innerHTML = '<h1 class="error">?????? ???????! ???? ????? ???? ????.</h1>';
+            return;
+        }
+        const isAdmin = token === 'xyz123-admin';
+        if (isAdmin) {
+            document.getElementById('admin-dashboard').style.display = 'block';
+            loadReports();
+        }
+
+        async function submitReport() {
+            const name = document.getElementById('student-name').value;
+            const pages = document.getElementById('pages-read').value;
+            const details = document.getElementById('report-details').value;
+            if (name && pages && details) {
+                const report = { name, pages, details, date: new Date().toISOString(), response: '' };
+                try {
+                    const response = await fetch('BACKEND_URL/api/reports', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(report)
+                    });
+                    if (response.ok) {
+                        alert('????? ??? ??!');
+                        document.getElementById('student-name').value = '';
+                        document.getElementById('pages-read').value = '';
+                        document.getElementById('report-details').value = '';
+                        if (isAdmin) loadReports();
+                    } else {
+                        alert('??? ?? ??? ?????!');
+                    }
+                } catch (error) {
+                    alert('???: ' + error.message);
+                }
+            } else {
+                alert('????? ??? ?????? ?? ?? ????!');
+            }
+        }
+
+        async function loadReports() {
+            try {
+                const response = await fetch('BACKEND_URL/api/reports');
+                const reports = await response.json();
+                const reportList = document.getElementById('report-list');
+                reportList.innerHTML = reports.map(report => `
+                    <p>${report.name} - ${report.pages} ???? - ${report.details} - ${new Date(report.date).toLocaleDateString('fa-IR')}
+                    <span class="response">${report.response ? ` | ????: ${report.response}` : ''}</span></p>
+                `).join('');
+            } catch (error) {
+                console.error('??? ?? ??? ????????:', error);
+            }
+        }
+
+        async function sendResponse() {
+            const reportList = document.getElementById('report-list').getElementsByTagName('p');
+            if (reportList.length > 0) {
+                const lastReport = reportList[reportList.length - 1].textContent.split(' | ')[0]; // ??? ????? ?????
+                const name = lastReport.split(' - ')[0];
+                const responseText = document.getElementById('admin-response').value;
+                if (responseText) {
+                    try {
+                        const response = await fetch('BACKEND_URL/api/reports/' + name, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ response: responseText })
+                        });
+                        if (response.ok) {
+                            alert('???? ????? ??!');
+                            document.getElementById('admin-response').value = '';
+                            loadReports();
+                        } else {
+                            alert('??? ?? ????? ????!');
+                        }
+                    } catch (error) {
+                        alert('???: ' + error.message);
+                    }
+                } else {
+                    alert('????? ??? ???? ?? ???? ????!');
+                }
+            }
+        }
+
+        if (isAdmin) loadReports();
+    </script>
+</body>
+</html>
